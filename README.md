@@ -29,3 +29,9 @@ npm run dev
 Código, sprites, habitación e iconos originales de poshoDEV bajo la [licencia MIT](LICENSE). Los sonidos se sintetizan en el navegador. PixelCat usa React, TypeScript y Vite y se publica en GitHub Pages.
 
 Día 05 de **30 Days, 30 Projects**.
+
+## Accesorios
+
+Empiezas con dos monedas, incluso si ya tenías una partida. Cada cuidado que mejora al menos un indicador te da una moneda. El lazo cuesta 3, el brote 6 y la corona 10. Pulsa un accesorio para comprarlo y ponérselo a tu gato. Puedes quitarlo y volver a usarlo gratis. El saldo y las compras se guardan en este navegador.
+
+Ejecuta `npm test` para comprobar las reglas de cuidado, las compras y la compatibilidad con partidas anteriores.

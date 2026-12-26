@@ -1,7 +1,8 @@
+import { items, type Accessory } from './boutique'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { drawRoom, type Pose } from './art'
-import { care, loadGame, saveGame, tick, type Care, type Stat } from './game'
+import { dress, care, loadGame, saveGame, tick, type Care, type Stat } from './game'
 import './style.css'
 
 const icons = {
@@ -68,7 +69,7 @@ function playChime(audio: AudioContext, action: Care) {
   })).catch(() => {})
 }
 
-function Room({ night, pose, started }: { night: boolean; pose: Pose; started: number }) {
+function Room({ night, pose, started, wearing }: { wearing: Accessory | null; night: boolean; pose: Pose; started: number }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d')
@@ -78,14 +79,14 @@ function Room({ night, pose, started }: { night: boolean; pose: Pose; started: n
     let last = -Infinity
     const render = (now: number) => {
       if (now - last >= 70) {
-        drawRoom(ctx, night, pose, Math.max(0, now - started), now, preference.matches)
+        drawRoom(ctx, night, pose, Math.max(0, now - started), now, preference.matches, wearing)
         last = now
       }
       handle = requestAnimationFrame(render)
     }
     render(performance.now())
     return () => cancelAnimationFrame(handle)
-  }, [night, pose, started])
+  }, [night, pose, started, wearing])
 
   return <canvas ref={canvas} width={256} height={144} role="img" aria-label={`Habitación pixel art de ${night ? 'noche' : 'día'}. ${reactions[pose]}`} />
 }
@@ -183,7 +184,7 @@ function App() {
               <button aria-pressed={game.night} onClick={() => setGame(current => ({ ...current, night: true }))}><Icon kind="moon" /> Noche</button>
             </div>
           </div>
-          <div className="viewport"><Room night={game.night} pose={pose} started={animation.started} /></div>
+          <div className="viewport"><Room wearing={game.wearing} night={game.night} pose={pose} started={animation.started} /></div>
           <div className="caption"><span className="caption-icon"><Icon kind={pose === 'sleep' ? 'moon' : pose === 'pet' ? 'heart' : 'cat'} /></span>
             <p role="status">{pose === 'idle' || pose === 'walk' ? (pose === 'walk' && mood === reactions.idle ? reactions.walk : mood) : reactions[pose]}</p>
           </div>
@@ -232,6 +233,28 @@ function App() {
           <div className="save" role="status"><span className="led" />{saved ? 'Progreso guardado' : 'Guardado local no disponible'}</div>
         </aside>
       </div>
+
+      <section className="boutique panel" aria-label="Tienda de accesorios">
+        <div className="panel-top">
+          <h2>Accesorios</h2>
+          <strong role="status"><Icon kind="star" /> {game.coins} {game.coins === 1 ? 'moneda' : 'monedas'}</strong>
+        </div>
+        <p>Gana una moneda por cada cuidado que mejore el estado de {game.name}. Al comprar un accesorio se lo pondrás al instante.</p>
+        <div className="shelf">
+          {items.map(item => {
+            const owned = game.owned.includes(item.id)
+            const on = game.wearing === item.id
+            return <button key={item.id} className="action" aria-pressed={on}
+              disabled={!owned && game.coins < item.price} onClick={() => setGame(current => dress(current, item.id))}>
+              <svg viewBox="0 0 9 6" width="45" height="30" aria-hidden="true" shapeRendering="crispEdges">
+                {item.pixels.flatMap((row, y) => [...row].map((pixel, x) => pixel === '.' ? null :
+                  <rect key={y * 9 + x} x={x} y={y} width="1" height="1" fill={item.colors[Number(pixel)-1]} />))}
+              </svg>
+              <span>{item.name}<small>{on ? 'En uso · Quitar' : owned ? 'Poner' : item.price + ' monedas'}</small></span>
+            </button>
+          })}
+        </div>
+      </section>
 
       <footer><span>30 Days, 30 Projects · Día 05</span><a href="https://github.com/Perrodevs/pixelcat">GitHub <Icon kind="arrow" /></a></footer>
     </main>

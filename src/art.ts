@@ -1,3 +1,4 @@
+import { items, type Accessory } from './boutique'
 export type Pose = 'idle' | 'walk' | 'eat' | 'sleep' | 'play' | 'pet' | 'wake'
 
 type Brush = (x: number, y: number, w: number, h: number, color: string) => void
@@ -20,7 +21,7 @@ const sprite = [
   '....kkkkkkkkkkkkkkkkkk....',
 ]
 
-function catFrame(rect: Brush, x: number, y: number, pose: Pose, frame: number, drift: number) {
+function catFrame(rect: Brush, x: number, y: number, pose: Pose, frame: number, drift: number, wearing: Accessory | null) {
   const ink = '#100d1c', coat = '#211c30', light = '#352c48'
   const asleep = pose === 'sleep', eating = pose === 'eat', walking = pose === 'walk'
   const tailY = y + 1 + frame % 3
@@ -43,6 +44,15 @@ function catFrame(rect: Brush, x: number, y: number, pose: Pose, frame: number, 
     if (colors[pixel]) rect(x + i, headY + j, 1, 1, colors[pixel])
   }))
 
+  const item = items.find(i => i.id === wearing)
+  if (item) {
+    const left = x + (wearing === 'bow' ? 15 : 8)
+    const top = headY + (wearing === 'bow' ? -1 : -3)
+    item.pixels.forEach((row, j) => [...row].forEach((pixel, i) => {
+      if (pixel !== '.') rect(left + i, top + j, 1, 1, item.colors[Number(pixel) - 1])
+    }))
+  }
+
   const blink = drift > 0 && drift % 53 > 49
   for (const eye of [6, 17]) {
     if (asleep || eating || blink || pose === 'pet') {
@@ -57,7 +67,7 @@ function catFrame(rect: Brush, x: number, y: number, pose: Pose, frame: number, 
   for (const cheek of [3, 21]) rect(x + cheek, headY + 11, 2, 1, '#a7618b')
 }
 
-export function drawRoom(ctx: CanvasRenderingContext2D, night: boolean, pose: Pose, elapsed: number, time: number, reduced: boolean) {
+export function drawRoom(ctx: CanvasRenderingContext2D, night: boolean, pose: Pose, elapsed: number, time: number, reduced: boolean, wearing: Accessory | null) {
   const r: Brush = (x, y, w, h, color) => {
     ctx.fillStyle = color
     ctx.fillRect(Math.round(x), Math.round(y), w, h)
@@ -202,7 +212,7 @@ export function drawRoom(ctx: CanvasRenderingContext2D, night: boolean, pose: Po
     x += reduced ? 0 : Math.sin(Math.min(elapsed / 2100, 1) * Math.PI * 2) * 16
   }
   r(x + 1, pose === 'play' ? 117 : y + 19, 31, 2, '#674867')
-  catFrame(r, x, y, renderedPose, frame, reduced ? 0 : Math.floor(time / 90))
+  catFrame(r, x, y, renderedPose, frame, reduced ? 0 : Math.floor(time / 90), wearing)
 
   if (pose === 'pet' || pose === 'play' || pose === 'sleep') {
     const drift = reduced ? 0 : Math.floor(time / 135) % 7

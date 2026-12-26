@@ -175,3 +175,13 @@ footer a:hover { text-decoration: underline; }
 }
 @media (max-width: 390px) { .sound span:not(.icon) { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+
+.boutique { margin-top: 16px; padding: 16px; }
+.boutique strong { display: flex; align-items: center; gap: 7px; color: #ffda84; font: bold .85rem var(--mono); }
+.boutique strong svg { width: 16px; }
+.boutique p { color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+.shelf { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px; margin-top: 14px; }
+.shelf .action { flex-direction: row; min-height: 76px; text-align: left; gap: 16px; }
+.shelf .action[aria-pressed=true] { border-color: var(--lilac); background: #422d59; }
+.shelf .action:disabled { opacity: .78; }
+.shelf small { display: block; color: #f6cd89; margin-top: 3px; }

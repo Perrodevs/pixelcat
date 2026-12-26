@@ -1,6 +1,11 @@
+import { items, type Accessory } from './boutique'
+
 export type Stat = 'hunger' | 'joy' | 'energy' | 'love'
 export type Care = 'eat' | 'pet' | 'play' | 'sleep' | 'wake'
 export type Game = {
+  coins: number
+  owned: Accessory[]
+  wearing: Accessory | null
   name: string
   stats: Record<Stat, number>
   asleep: boolean
@@ -10,6 +15,7 @@ export type Game = {
 
 const key = 'pixelcat.save.v1'
 const initial: Game = {
+  coins: 2, owned: [], wearing: null,
   name: 'Mochi',
   stats: { hunger: 26, joy: 78, energy: 85, love: 92 },
   asleep: false,
@@ -30,7 +36,11 @@ export function loadGame(): Game {
       const score = data.stats?.[stat]
       if (typeof score === 'number' && Number.isFinite(score)) stats[stat] = limit(Math.round(score))
     }
+    const owned = items.map(item => item.id).filter(id => Array.isArray(data.owned) && data.owned.includes(id))
     return {
+      coins: Number.isSafeInteger(data.coins) && data.coins >= 0 ? data.coins : initial.coins,
+      owned,
+      wearing: owned.includes(data.wearing) ? data.wearing : null,
       name: typeof data.name === 'string' ? data.name.trim().slice(0, 18) || initial.name : initial.name,
       stats,
       asleep: data.asleep === true,
@@ -65,7 +75,10 @@ export function care(game: Game, action: Care): Game {
   for (const stat of Object.keys(stats) as Stat[]) {
     stats[stat] = limit(stats[stat] + (effects[action][stat] ?? 0))
   }
-  return { ...game, stats, asleep: action === 'sleep' }
+  const improved = stats.hunger < game.stats.hunger || stats.love > game.stats.love ||
+    stats.joy > game.stats.joy || stats.energy > game.stats.energy
+  const coins = improved ? Math.min(Number.MAX_SAFE_INTEGER, game.coins + 1) : game.coins
+  return { ...game, coins, stats, asleep: action === 'sleep' }
 }
 
 export function tick(game: Game): Game {
@@ -81,4 +94,11 @@ export function tick(game: Game): Game {
           love: love > 45 ? love - 1 : love,
         },
   }
+}
+
+export function dress(game: Game, id: Accessory): Game {
+  if (game.owned.includes(id)) return { ...game, wearing: game.wearing === id ? null : id }
+  const item = items.find(item => item.id === id)
+  if (!item || game.coins < item.price) return game
+  return { ...game, coins: game.coins - item.price, owned: [...game.owned, id], wearing: id }
 }
