@@ -235,3 +235,45 @@ export function drawRoom(ctx: CanvasRenderingContext2D, night: boolean, pose: Po
     }
   }
 }
+
+// A low-resolution, four-tone display. The room and the pocket view share sprites.
+export function drawPocket(ctx: CanvasRenderingContext2D, night: boolean, pose: Pose, elapsed: number, time: number, reduced: boolean, wearing: Accessory | null) {
+  const ink = '#253e32', mid = '#597450', faint = '#91ac72', paper = '#c6d994'
+  const r: Brush = (x,y,w,h,color) => {
+    ctx.fillStyle = color
+    ctx.fillRect(Math.round(x), Math.round(y), w,h)
+  }
+  const frame = reduced ? 0 : Math.floor(time / 150)
+  r(0,0,104,60,paper)
+  const glyph = (x:number,y:number,rows:string[],color:string) =>
+    rows.forEach((row,j) => [...row].forEach((v,i) => { if(v==='#') r(x+i,y+j,1,1,color) }))
+  glyph(82,4,night ? ['...###','..###','.###','####','####','#####','.#####..##','..#######','...#####'] :
+    ['....#','.#.....#','...###','..#####','#.#####.#','..#####','...###','.#.....#','....#'],mid)
+  for (const [x,y] of [[7,14],[27,5],[66,10],[94,23],[22,27],[74,32]]) {
+    if (night) {
+      r(x,y,1,1,mid)
+      if ((frame + x) % 12 < 8) { r(x-1,y,3,1,mid); r(x,y-1,1,3,mid) }
+    }
+  }
+  if (!night) for (const x of [6,56]) glyph(x,7,['....####','..########','.###########','#############'],faint)
+  for (const x of [0,84]) {
+    for(let i=0;i<20;i+=7) {r(x+i,34,4,12,faint);r(x+i+1,33,2,2,faint)}
+    r(x,38,20,2,faint)
+  }
+  r(0,46,104,1,mid)
+  for (let x=0;x<104;x+=4) r(x,48,1,1,faint)
+  for (const x of [6,16,82,92]) {
+    glyph(x,39,['..##','.####','..##','...#','.#.#.#','..###','...#'],mid)
+  }
+  for(const x of [3,22,67,94]) glyph(x,52,['#.#.#','.###'],faint)
+  const phase = reduced ? 0 : Math.sin(elapsed/250)
+  const x = 35 + Math.round(phase * (pose==='walk'?10:pose==='play'?6:0))
+  const y = 26 - (pose==='play'?Math.round(Math.abs(phase)*7):0) + (pose==='sleep'?2:0)
+  r(x+2,47,30,2,faint)
+  const palette: Record<string,string> = {'#100d1c':ink,'#211c30':ink,'#352c48':mid,'#7e519e':ink,'#a7618b':mid,'#d785ac':faint}
+  catFrame((a,b,w,h,c)=>r(a,b,w,h,palette[c] ?? (c===items.find(i=>i.id===wearing)?.colors[1]?mid:paper)),x,y,pose,frame,frame,wearing)
+  if(pose==='sleep') glyph(65,17,['#####','...#.','..#..','.#...','#####'],ink)
+  else if(pose==='eat') glyph(27,42,['..#.#.#','#########','.#######','..#####'],ink)
+  else if(pose==='play') glyph(23,40-Math.floor(Math.abs(phase)*14),['.###','##.##','#.#.#','##.##','.###'],ink)
+  else glyph(48,pose==='pet'?6:10+Math.floor(frame/5)%2,['.##.##','#######','#######','.#####','..###','...#'],pose==='pet'?ink:mid)
+}

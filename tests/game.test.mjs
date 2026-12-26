@@ -2,7 +2,7 @@ import test, { after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 
-const vite = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+const vite = await createServer({ optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false }, appType: 'custom' })
 after(() => vite.close())
 const { loadGame, saveGame, care, dress } = await vite.ssrLoadModule('/src/game.ts')
 let stored

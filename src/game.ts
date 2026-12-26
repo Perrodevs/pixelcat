@@ -9,6 +9,7 @@ export type Game = {
   name: string
   stats: Record<Stat, number>
   asleep: boolean
+  pocket: boolean
   night: boolean
   sound: boolean
 }
@@ -19,6 +20,7 @@ const initial: Game = {
   name: 'Mochi',
   stats: { hunger: 26, joy: 78, energy: 85, love: 92 },
   asleep: false,
+  pocket: true,
   night: true,
   sound: false,
 }
@@ -44,6 +46,7 @@ export function loadGame(): Game {
       name: typeof data.name === 'string' ? data.name.trim().slice(0, 18) || initial.name : initial.name,
       stats,
       asleep: data.asleep === true,
+      pocket: data.pocket !== false,
       night: data.night !== false,
       sound: data.sound === true,
     }

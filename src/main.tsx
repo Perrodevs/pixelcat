@@ -1,7 +1,8 @@
+import '@fontsource/pixelify-sans/latin-700.css'
 import { items, type Accessory } from './boutique'
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
-import { drawRoom, type Pose } from './art'
+import { drawPocket, drawRoom, type Pose } from './art'
 import { dress, care, loadGame, saveGame, tick, type Care, type Stat } from './game'
 import './style.css'
 
@@ -22,10 +23,12 @@ const icons = {
 } as const
 
 function Icon({ kind }: { kind: keyof typeof icons }) {
-  const pixels = icons[kind].flatMap((row, y) => [...row].flatMap((pixel, x) =>
-    pixel === '#' ? [`${x * 2}px ${y * 2}px 0 currentColor`] : [],
-  ))
-  return <span className="icon" aria-hidden="true" style={{ '--pixels': pixels.join(',') } as CSSProperties} />
+  const pixels = icons[kind].flatMap((row, y) =>
+    [...row].flatMap((pixel, x) => (pixel === '#' ? [`${x * 2}px ${y * 2}px 0 currentColor`] : [])),
+  )
+  return (
+    <span className="icon" aria-hidden="true" style={{ '--pixels': pixels.join(',') } as CSSProperties} />
+  )
 }
 
 const meters: { id: Stat; label: string; icon: keyof typeof icons }[] = [
@@ -53,23 +56,44 @@ const reactions: Record<Pose, string> = {
 
 function playChime(audio: AudioContext, action: Care) {
   const notes: Record<Care, number[]> = {
-    eat: [392, 523], pet: [523, 659, 784], play: [440, 587, 880], sleep: [523, 392, 262], wake: [392, 659],
+    eat: [392, 523],
+    pet: [523, 659, 784],
+    play: [440, 587, 880],
+    sleep: [523, 392, 262],
+    wake: [392, 659],
   }
-  void audio.resume().then(() => notes[action].forEach((frequency, i) => {
-    const start = audio.currentTime + i * 0.085
-    const oscillator = audio.createOscillator()
-    const volume = audio.createGain()
-    oscillator.type = 'triangle'
-    oscillator.frequency.value = frequency
-    volume.gain.setValueAtTime(0.06, start)
-    volume.gain.exponentialRampToValueAtTime(0.001, start + 0.12)
-    oscillator.connect(volume).connect(audio.destination)
-    oscillator.start(start)
-    oscillator.stop(start + 0.13)
-  })).catch(() => {})
+  void audio
+    .resume()
+    .then(() =>
+      notes[action].forEach((frequency, i) => {
+        const start = audio.currentTime + i * 0.085
+        const oscillator = audio.createOscillator()
+        const volume = audio.createGain()
+        oscillator.type = 'triangle'
+        oscillator.frequency.value = frequency
+        volume.gain.setValueAtTime(0.06, start)
+        volume.gain.exponentialRampToValueAtTime(0.001, start + 0.12)
+        oscillator.connect(volume).connect(audio.destination)
+        oscillator.start(start)
+        oscillator.stop(start + 0.13)
+      }),
+    )
+    .catch(() => {})
 }
 
-function Room({ night, pose, started, wearing }: { wearing: Accessory | null; night: boolean; pose: Pose; started: number }) {
+function Room({
+  pocket,
+  night,
+  pose,
+  started,
+  wearing,
+}: {
+  pocket: boolean
+  wearing: Accessory | null
+  night: boolean
+  pose: Pose
+  started: number
+}) {
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d')
@@ -79,16 +103,25 @@ function Room({ night, pose, started, wearing }: { wearing: Accessory | null; ni
     let last = -Infinity
     const render = (now: number) => {
       if (now - last >= 70) {
-        drawRoom(ctx, night, pose, Math.max(0, now - started), now, preference.matches, wearing)
+        const draw = pocket ? drawPocket : drawRoom
+        draw(ctx, night, pose, Math.max(0, now - started), now, preference.matches, wearing)
         last = now
       }
       handle = requestAnimationFrame(render)
     }
     render(performance.now())
     return () => cancelAnimationFrame(handle)
-  }, [night, pose, started, wearing])
+  }, [night, pose, started, wearing, pocket])
 
-  return <canvas ref={canvas} width={256} height={144} role="img" aria-label={`Habitación pixel art de ${night ? 'noche' : 'día'}. ${reactions[pose]}`} />
+  return (
+    <canvas
+      ref={canvas}
+      width={pocket ? 104 : 256}
+      height={pocket ? 60 : 144}
+      role="img"
+      aria-label={`PixelCat de ${night ? 'noche' : 'día'}. ${reactions[pose]}`}
+    />
+  )
 }
 
 function App() {
@@ -98,6 +131,7 @@ function App() {
   const [draft, setDraft] = useState(game.name)
   const [saved, setSaved] = useState(true)
   const audio = useRef<AudioContext | null>(null)
+  const renameForm = useRef<HTMLFormElement>(null)
   const renameButton = useRef<HTMLButtonElement>(null)
   const restoreNameFocus = useRef(false)
   const pose = game.asleep ? 'sleep' : animation.pose
@@ -105,12 +139,14 @@ function App() {
   useEffect(() => setSaved(saveGame(game)), [game])
   useEffect(() => {
     let visibleSince = performance.now()
-    const reset = () => { visibleSince = performance.now() }
+    const reset = () => {
+      visibleSince = performance.now()
+    }
     document.addEventListener('visibilitychange', reset)
     const clock = window.setInterval(() => {
       if (document.hidden || performance.now() - visibleSince < 44_500) return
       reset()
-      setGame(current => tick(current))
+      setGame((current) => tick(current))
     }, 1000)
     return () => {
       window.clearInterval(clock)
@@ -132,7 +168,7 @@ function App() {
   }, [editName])
 
   function interact(action: Care) {
-    setGame(current => care(current, action))
+    setGame((current) => care(current, action))
     setAnimation({ pose: action === 'sleep' ? 'idle' : action, started: performance.now() })
     if (game.sound && typeof AudioContext !== 'undefined') {
       try {
@@ -152,113 +188,261 @@ function App() {
   function rename(event: FormEvent) {
     event.preventDefault()
     const name = draft.trim()
-    if (name) setGame(current => ({ ...current, name }))
+    if (name) setGame((current) => ({ ...current, name }))
     closeName()
   }
 
-  const mood = game.stats.hunger >= 65 ? 'Tiene antojo de croquetas.'
-    : game.stats.energy <= 35 ? 'Le vendría bien una siesta.'
-    : game.stats.joy <= 45 ? 'Tiene ganas de jugar.'
-    : reactions.idle
-
+  const [selected, select] = useState(0)
+  const [page, show] = useState<'home' | 'stats' | 'shop' | 'options'>('home')
+  const [cursor, move] = useState(0)
+  const { pocket } = game
+  const menu = [
+    ...actions,
+    { label: 'Estado', icon: 'star' },
+    { label: 'Tienda', icon: 'cat' },
+    { label: 'Ajustes', icon: 'sun' },
+  ] as const
+  const options = [
+    game.night ? 'Pasar a día' : 'Pasar a noche',
+    game.sound ? 'Silenciar' : 'Activar sonido',
+    pocket ? 'Ver habitación' : 'Ver jardín LCD',
+    'Cambiar nombre',
+  ]
+  function back() {
+    if (editName) return closeName()
+    if (page === 'home') select(0)
+    show('home')
+    move(0)
+  }
+  function cycle(step = 1) {
+    if (editName) return
+    if (page === 'stats') return back()
+    const size = page === 'home' ? menu.length : page === 'shop' ? items.length : options.length
+    if (page === 'home') select((i) => (i + step + size) % size)
+    else move((i) => (i + step + size) % size)
+  }
+  function confirm(i = page === 'home' ? selected : cursor) {
+    if (editName) return
+    if (page === 'stats') return back()
+    if (page === 'shop') {
+      move(i)
+      const next = dress(game, items[i].id)
+      if (next !== game) {
+        setGame(next)
+        back()
+      }
+      return
+    }
+    if (page === 'options') {
+      move(i)
+      if (i === 0) setGame({ ...game, night: !game.night })
+      if (i === 1) setGame({ ...game, sound: !game.sound })
+      if (i === 2) setGame({ ...game, pocket: !pocket })
+      if (i === 3) {
+        setDraft(game.name)
+        setEditName(true)
+      } else back()
+      return
+    }
+    select(i)
+    if (i >= 4) {
+      show(i === 4 ? 'stats' : i === 5 ? 'shop' : 'options')
+      move(0)
+      return
+    }
+    if (game.asleep && i !== 3) {
+      select(3)
+      return
+    }
+    interact(game.asleep ? 'wake' : actions[i].id)
+  }
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (editName || e.altKey || e.ctrlKey || e.metaKey) return
+      if (e.key.startsWith('Arrow') && e.target instanceof HTMLButtonElement) e.target.blur()
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') cycle()
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') cycle(-1)
+      else if (e.key === 'Escape') back()
+      else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) confirm()
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  })
+  const label = (i: number) => (i === 3 && game.asleep ? 'Despertar' : menu[i].label)
+  const hint = game.asleep
+    ? 'Zzz…'
+    : game.stats.hunger >= 65
+      ? '¡Croquetas!'
+      : game.stats.energy <= 35
+        ? '¡Sueño!'
+        : game.stats.joy <= 45
+          ? '¡Juega!'
+          : ''
   return (
-    <main className="shell">
-      <header className="masthead">
-        <div className="brand">
-          <span className="brand-mark"><Icon kind="cat" /></span>
-          <div><h1>Pixel<span>Cat</span></h1><p>Tu mascota virtual</p></div>
+    <main>
+      <div className="device">
+        <div className="ear left" />
+        <div className="ear right" />
+        <div className="loop" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <i />
+          <i />
+          <i />
+          <b>★</b>
         </div>
-        <button className="sound" aria-label="Sonidos" aria-pressed={game.sound} title={game.sound ? 'Silenciar' : 'Activar sonidos'}
-          onClick={() => setGame(current => ({ ...current, sound: !current.sound }))}>
-          <Icon kind={game.sound ? 'audio' : 'mute'} />
-          <span>Sonido {game.sound ? 'sí' : 'no'}</span>
-        </button>
-      </header>
-
-      <div className="game">
-        <section className="room panel" aria-label="Habitación">
-          <div className="panel-top">
-            <h2><span className="led" /> Habitación</h2>
-            <div className="lighting" role="group" aria-label="Iluminación">
-              <button aria-pressed={!game.night} onClick={() => setGame(current => ({ ...current, night: false }))}><Icon kind="sun" /> Día</button>
-              <button aria-pressed={game.night} onClick={() => setGame(current => ({ ...current, night: true }))}><Icon kind="moon" /> Noche</button>
-            </div>
-          </div>
-          <div className="viewport"><Room wearing={game.wearing} night={game.night} pose={pose} started={animation.started} /></div>
-          <div className="caption"><span className="caption-icon"><Icon kind={pose === 'sleep' ? 'moon' : pose === 'pet' ? 'heart' : 'cat'} /></span>
-            <p role="status">{pose === 'idle' || pose === 'walk' ? (pose === 'walk' && mood === reactions.idle ? reactions.walk : mood) : reactions[pose]}</p>
-          </div>
-        </section>
-
-        <section className="controls panel" aria-labelledby="care-heading">
-          <h2 id="care-heading">Cuidados</h2>
-          <div className="buttons">
-            {actions.map(({ id, label, icon }) => {
-              const wake = game.asleep && id === 'sleep'
-              return <button className={`action ${id}`} key={id} disabled={game.asleep && !wake} onClick={() => interact(wake ? 'wake' : id)}>
-                <span className="action-icon"><Icon kind={wake ? 'sun' : icon} /></span><span>{wake ? 'Despertar' : label}</span>
-              </button>
-            })}
-          </div>
-        </section>
-
-        <aside className="panel profile" aria-label="Estado de la mascota">
-          <div className="identity">
-            <img src={`${import.meta.env.BASE_URL}cat.png`} alt="" width={54} height={54} />
-            <div className="identity-text">
-              <p>Tu gatito</p>
-              {editName ? (
-                <form className="rename" onSubmit={rename} onKeyDown={event => { if (event.key === 'Escape') closeName() }}>
-                  <input aria-label="Nombre del gato" value={draft} placeholder="Nombre" maxLength={18} autoFocus
-                    onFocus={event => event.target.select()} onChange={event => setDraft(event.target.value)} />
-                  <button aria-label="Guardar nombre" type="submit">✓</button>
-                </form>
-              ) : <h2>{game.name}</h2>}
-            </div>
-            {!editName && <button ref={renameButton} className="edit" aria-label="Cambiar nombre" title="Cambiar nombre" onClick={() => { setDraft(game.name); setEditName(true) }}><Icon kind="pen" /></button>}
-          </div>
-
-          <div className="meters">
-            {meters.map(({ id, label, icon }) => (
-              <div className={`meter ${id}`} key={id}>
-                <div className="meter-label"><span><Icon kind={icon} />{label}</span><span>{game.stats[id]}%</span></div>
-                <div className="track" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={game.stats[id]}
-                  aria-valuetext={id === 'hunger' ? `${game.stats[id]}%, menos es mejor` : undefined}>
-                  <span style={{ width: `${game.stats[id]}%` }} />
+        <div className="case">
+          <h1>PixelCat</h1>
+          <div className="bezel">
+            <section className="lcd" aria-label="Mascota de bolsillo">
+              <header>
+                <span>{game.name}</span>
+                <button
+                  aria-label="Monedas y tienda"
+                  onClick={() => {
+                    if (!editName) {
+                      show('shop')
+                      move(0)
+                    }
+                  }}
+                >
+                  <Icon kind="star" />
+                  {game.coins}
+                </button>
+              </header>
+              {page === 'home' ? (
+                <>
+                  <Room
+                    pocket={pocket}
+                    night={game.night}
+                    pose={pose}
+                    started={animation.started}
+                    wearing={game.wearing}
+                  />
+                  <div className="readout" role="status">
+                    <span>▸ {label(selected)}</span>
+                    <span>{hint}</span>
+                  </div>
+                  <nav aria-label="Acciones">
+                    {menu.map((a, i) => (
+                      <button
+                        key={a.label}
+                        aria-label={label(i)}
+                        title={label(i)}
+                        aria-pressed={selected === i}
+                        onClick={() => confirm(i)}
+                      >
+                        <Icon kind={game.asleep && i === 3 ? 'sun' : a.icon} />
+                      </button>
+                    ))}
+                  </nav>
+                </>
+              ) : (
+                <div className="sub">
+                  {editName ? (
+                    <form
+                      ref={renameForm}
+                      onSubmit={rename}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') closeName()
+                      }}
+                    >
+                      <label>
+                        Nombre
+                        <input
+                          autoFocus
+                          value={draft}
+                          maxLength={18}
+                          onChange={(e) => setDraft(e.target.value)}
+                        />
+                      </label>
+                      <button>Guardar</button>
+                    </form>
+                  ) : page === 'stats' ? (
+                    meters.map((m) => (
+                      <div className="stat" key={m.id}>
+                        <span>{m.label}</span>
+                        <meter min={0} max={100} value={game.stats[m.id]} aria-label={m.label} />
+                        {game.stats[m.id]}%
+                      </div>
+                    ))
+                  ) : page === 'shop' ? (
+                    <>
+                      {items.map((item, i) => (
+                        <button key={item.id} aria-pressed={cursor === i} onClick={() => confirm(i)}>
+                          <svg width="18" height="12" viewBox="0 0 9 6" aria-hidden="true">
+                            {item.pixels.flatMap((row, y) =>
+                              [...row].map((pixel, x) =>
+                                pixel === '.' ? null : (
+                                  <rect
+                                    key={y * 9 + x}
+                                    x={x}
+                                    y={y}
+                                    width="1"
+                                    height="1"
+                                    fill="currentColor"
+                                    opacity={pixel === '2' ? 0.45 : 1}
+                                  />
+                                ),
+                              ),
+                            )}
+                          </svg>
+                          {item.name}{' '}
+                          <span>
+                            {game.wearing === item.id
+                              ? 'Quitar'
+                              : game.owned.includes(item.id)
+                                ? 'Poner'
+                                : item.price + ' ★'}
+                          </span>
+                        </button>
+                      ))}
+                      <small>
+                        {game.coins < items[cursor].price && !game.owned.includes(items[cursor].id)
+                          ? 'Cuídame para ganar ★'
+                          : 'OK para cambiar'}
+                      </small>
+                    </>
+                  ) : (
+                    options.map((o, i) => (
+                      <button
+                        key={o}
+                        ref={i === 3 ? renameButton : null}
+                        aria-pressed={cursor === i}
+                        onClick={() => confirm(i)}
+                      >
+                        {o}
+                      </button>
+                    ))
+                  )}
                 </div>
-              </div>
-            ))}
+              )}
+            </section>
           </div>
-
-          <div className="save" role="status"><span className="led" />{saved ? 'Progreso guardado' : 'Guardado local no disponible'}</div>
-        </aside>
-      </div>
-
-      <section className="boutique panel" aria-label="Tienda de accesorios">
-        <div className="panel-top">
-          <h2>Accesorios</h2>
-          <strong role="status"><Icon kind="star" /> {game.coins} {game.coins === 1 ? 'moneda' : 'monedas'}</strong>
-        </div>
-        <p>Gana una moneda por cada cuidado que mejore el estado de {game.name}. Al comprar un accesorio se lo pondrás al instante.</p>
-        <div className="shelf">
-          {items.map(item => {
-            const owned = game.owned.includes(item.id)
-            const on = game.wearing === item.id
-            return <button key={item.id} className="action" aria-pressed={on}
-              disabled={!owned && game.coins < item.price} onClick={() => setGame(current => dress(current, item.id))}>
-              <svg viewBox="0 0 9 6" width="45" height="30" aria-hidden="true" shapeRendering="crispEdges">
-                {item.pixels.flatMap((row, y) => [...row].map((pixel, x) => pixel === '.' ? null :
-                  <rect key={y * 9 + x} x={x} y={y} width="1" height="1" fill={item.colors[Number(pixel)-1]} />))}
-              </svg>
-              <span>{item.name}<small>{on ? 'En uso · Quitar' : owned ? 'Poner' : item.price + ' monedas'}</small></span>
+          <div className="keys">
+            <button disabled={editName} onClick={() => cycle()}>
+              <span>
+                <i className="triangle" />
+              </span>
+              Elegir
             </button>
-          })}
+            <button onClick={() => (editName ? renameForm.current?.requestSubmit() : confirm())}>
+              <span aria-hidden="true">♥︎</span>OK
+            </button>
+            <button onClick={back}>
+              <span aria-hidden="true">↶</span>Volver
+            </button>
+          </div>
+          <div className="speaker" aria-hidden="true">
+            •••••
+          </div>
         </div>
-      </section>
-
-      <footer><span>30 Days, 30 Projects · Día 05</span><a href="https://github.com/Perrodevs/pixelcat">GitHub <Icon kind="arrow" /></a></footer>
+      </div>
+      {!saved && <p role="alert">No se pudo guardar la partida</p>}
     </main>
   )
 }
-
 createRoot(document.getElementById('root')!).render(<App />)
