@@ -1,3 +1,7 @@
+import { Club, charms, stickers } from './Club'
+import type { Pad } from './Arcade'
+import { forecast, remember, stage, type Life } from './life'
+import { resume } from './game'
 import '@fontsource/pixelify-sans/latin-700.css'
 import { items, type Accessory } from './boutique'
 import { createRoot } from 'react-dom/client'
@@ -82,18 +86,21 @@ function playChime(audio: AudioContext, action: Care) {
 }
 
 function Room({
+  life,
   pocket,
   night,
   pose,
   started,
   wearing,
 }: {
+  life: Life
   pocket: boolean
   wearing: Accessory | null
   night: boolean
   pose: Pose
   started: number
 }) {
+  const pointer = useRef(52)
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d')
@@ -104,18 +111,30 @@ function Room({
     const render = (now: number) => {
       if (now - last >= 70) {
         const draw = pocket ? drawPocket : drawRoom
-        draw(ctx, night, pose, Math.max(0, now - started), now, preference.matches, wearing)
+        draw(
+          ctx,
+          night,
+          pose,
+          Math.max(0, now - started),
+          now,
+          preference.matches,
+          wearing,
+          life,
+          pointer.current,
+        )
         last = now
       }
       handle = requestAnimationFrame(render)
     }
     render(performance.now())
     return () => cancelAnimationFrame(handle)
-  }, [night, pose, started, wearing, pocket])
+  }, [night, pose, started, wearing, pocket, life])
 
   return (
     <canvas
       ref={canvas}
+      onPointerMove={(e) => (pointer.current = (e.nativeEvent.offsetX / e.currentTarget.clientWidth) * 104)}
+      onPointerLeave={() => (pointer.current = 52)}
       width={pocket ? 104 : 256}
       height={pocket ? 60 : 144}
       role="img"
@@ -126,6 +145,23 @@ function Room({
 
 function App() {
   const [game, setGame] = useState(loadGame)
+  const [now, clockTime] = useState(Date.now)
+  const [club, enter] = useState(false)
+  const [photo, snap] = useState('')
+  const pad = useRef<Pad>(null)
+  const egg = stage(game.life) === 0
+  const env = forecast(game.life, now)
+  const night = game.life.auto ? env.night : game.night
+  const [notice, tell] = useState('')
+  useEffect(() => {
+    const timer = setInterval(() => clockTime(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  useEffect(() => {
+    if (!notice) return
+    const id = setTimeout(() => tell(''), 3500)
+    return () => clearTimeout(id)
+  }, [notice])
   const [animation, setAnimation] = useState({ pose: 'idle' as Pose, started: 0 })
   const [editName, setEditName] = useState(false)
   const [draft, setDraft] = useState(game.name)
@@ -136,7 +172,17 @@ function App() {
   const restoreNameFocus = useRef(false)
   const pose = game.asleep ? 'sleep' : animation.pose
 
-  useEffect(() => setSaved(saveGame(game)), [game])
+  useEffect(() => {
+    setSaved(saveGame({ ...game, life: { ...game.life, seen: Date.now() } }))
+  }, [game])
+  useEffect(() => {
+    const resumeClock = () => {
+      if (document.hidden) setGame((g) => ({ ...g, life: { ...g.life, seen: Date.now() } }))
+      else setGame((g) => resume(g, Date.now()))
+    }
+    document.addEventListener('visibilitychange', resumeClock)
+    return () => document.removeEventListener('visibilitychange', resumeClock)
+  }, [])
   useEffect(() => {
     let visibleSince = performance.now()
     const reset = () => {
@@ -146,7 +192,11 @@ function App() {
     const clock = window.setInterval(() => {
       if (document.hidden || performance.now() - visibleSince < 44_500) return
       reset()
-      setGame((current) => tick(current))
+      setGame((g) => {
+        const t = Date.now()
+        const updated = resume({ ...g, life: { ...g.life, seen: t } }, t)
+        return stage(g.life) ? tick(updated) : updated
+      })
     }, 1000)
     return () => {
       window.clearInterval(clock)
@@ -168,6 +218,9 @@ function App() {
   }, [editName])
 
   function interact(action: Care) {
+    const preview = care(game, action)
+    if (stage(preview.life) > stage(game.life)) tell('¡Evolución!')
+    else if (preview.coins > game.coins) tell('+1 ★')
     setGame((current) => care(current, action))
     setAnimation({ pose: action === 'sleep' ? 'idle' : action, started: performance.now() })
     if (game.sound && typeof AudioContext !== 'undefined') {
@@ -201,20 +254,25 @@ function App() {
     { label: 'Estado', icon: 'star' },
     { label: 'Tienda', icon: 'cat' },
     { label: 'Ajustes', icon: 'sun' },
+    { label: 'Club Pixel', icon: 'bolt' },
   ] as const
   const options = [
-    game.night ? 'Pasar a día' : 'Pasar a noche',
+    night ? 'Pasar a día' : 'Pasar a noche',
     game.sound ? 'Silenciar' : 'Activar sonido',
     pocket ? 'Ver habitación' : 'Ver jardín LCD',
     'Cambiar nombre',
   ]
   function back() {
+    if (club) return pad.current?.back()
+    if (egg) return
     if (editName) return closeName()
     if (page === 'home') select(0)
     show('home')
     move(0)
   }
   function cycle(step = 1) {
+    if (club) return pad.current?.next(step)
+    if (egg) return
     if (editName) return
     if (page === 'stats') return back()
     const size = page === 'home' ? menu.length : page === 'shop' ? items.length : options.length
@@ -222,6 +280,18 @@ function App() {
     else move((i) => (i + step + size) % size)
   }
   function confirm(i = page === 'home' ? selected : cursor) {
+    if (club) return pad.current?.ok()
+    if (egg) {
+      const life = { ...game.life, warm: game.life.warm + 1 }
+      if (life.warm === 3) tell('¡Nació!')
+      setGame({ ...game, life: life.warm === 3 ? remember(life, '¡Nació!') : life })
+      return
+    }
+    if (i === 7 && page === 'home') {
+      snap(document.querySelector('canvas')?.toDataURL() ?? '')
+      enter(true)
+      return
+    }
     if (editName) return
     if (page === 'stats') return back()
     if (page === 'shop') {
@@ -235,7 +305,7 @@ function App() {
     }
     if (page === 'options') {
       move(i)
-      if (i === 0) setGame({ ...game, night: !game.night })
+      if (i === 0) setGame({ ...game, night: !night, life: { ...game.life, auto: false } })
       if (i === 1) setGame({ ...game, sound: !game.sound })
       if (i === 2) setGame({ ...game, pocket: !pocket })
       if (i === 3) {
@@ -281,7 +351,30 @@ function App() {
           ? '¡Juega!'
           : ''
   return (
-    <main>
+    <main
+      data-color={game.life.shell}
+      data-tint={game.life.tint}
+      onClickCapture={(e) => {
+        if (!(e.target instanceof Element) || !e.target.closest('button')) return
+        if (game.life.buzz) navigator.vibrate?.(16)
+        if (game.sound && typeof AudioContext !== 'undefined') {
+          try {
+            const a = (audio.current ??= new AudioContext())
+            void a.resume().catch(() => {})
+            const o = a.createOscillator(),
+              v = a.createGain()
+            o.type = 'square'
+            o.frequency.value = 880
+            v.gain.value = 0.018
+            o.connect(v).connect(a.destination)
+            o.start()
+            o.stop(a.currentTime + 0.035)
+          } catch {
+            /* optional sound */
+          }
+        }
+      }}
+    >
       <div className="device">
         <div className="ear left" />
         <div className="ear right" />
@@ -292,18 +385,25 @@ function App() {
           <i />
           <i />
           <i />
-          <b>★</b>
+          <b>{charms[game.life.charm]}</b>
         </div>
         <div className="case">
           <h1>PixelCat</h1>
+          <span className="sticker">{stickers[game.life.sticker]}</span>
           <div className="bezel">
             <section className="lcd" aria-label="Mascota de bolsillo">
               <header>
+                <time>{new Date(now).toTimeString().slice(0, 5)}</time>
                 <span>{game.name}</span>
+                <i
+                  className="battery"
+                  title="Energía"
+                  style={{ '--charge': game.stats.energy + '%' } as CSSProperties}
+                />
                 <button
                   aria-label="Monedas y tienda"
                   onClick={() => {
-                    if (!editName) {
+                    if (!editName && !club && !egg) {
                       show('shop')
                       move(0)
                     }
@@ -313,18 +413,46 @@ function App() {
                   {game.coins}
                 </button>
               </header>
-              {page === 'home' ? (
+              {club ? (
+                <Club
+                  pad={pad}
+                  game={game}
+                  setGame={setGame}
+                  quit={() => enter(false)}
+                  photo={photo}
+                  now={now}
+                />
+              ) : egg ? (
+                <button className="intro" onClick={() => confirm()}>
+                  <b>¡Dame calor!</b>
+                  <span className="egg">✦</span>
+                  <small>OK · {game.life.warm}/3</small>
+                </button>
+              ) : page === 'home' ? (
                 <>
                   <Room
+                    life={game.life}
                     pocket={pocket}
-                    night={game.night}
+                    night={night}
                     pose={pose}
                     started={animation.started}
                     wearing={game.wearing}
                   />
                   <div className="readout" role="status">
                     <span>▸ {label(selected)}</span>
-                    <span>{hint}</span>
+                    <span>
+                      {notice ||
+                        hint ||
+                        (env.birthday
+                          ? '¡Cumple!'
+                          : game.life.auto && env.twilight
+                            ? night
+                              ? 'Noche'
+                              : new Date(now).getHours() === 6
+                                ? 'Alba'
+                                : 'Ocaso'
+                            : '')}
+                    </span>
                   </div>
                   <nav aria-label="Acciones">
                     {menu.map((a, i) => (

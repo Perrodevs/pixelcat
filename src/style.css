@@ -329,3 +329,203 @@ input {
   border-left: 3cqw solid currentColor;
   margin-left: 2cqw;
 }
+header {
+  gap: 1.6cqw;
+  font-size: 4.2cqw;
+  padding-inline: 2cqw;
+}
+header time {
+  font-size: 3.5cqw;
+}
+header > span {
+  flex: 1;
+  text-align: center;
+}
+header button {
+  gap: 1cqw;
+  font-size: 4cqw;
+}
+header .icon {
+  flex: none;
+}
+.battery {
+  height: 2.8cqw;
+  width: 6cqw;
+  flex: none;
+  border: 0.45cqw solid currentColor;
+  background: linear-gradient(90deg, currentColor var(--charge), transparent var(--charge));
+  box-shadow: 1.4cqw 0 0 -0.85cqw currentColor;
+}
+.intro,
+.club,
+.arcade {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  text-align: center;
+  width: 100%;
+  height: 56cqw;
+  font-size: 4cqw;
+}
+.intro b,
+.club b {
+  font-size: 5cqw;
+}
+.club button {
+  display: flex;
+  justify-content: space-between;
+  width: 94%;
+  padding: 1.4cqw 3cqw;
+  border-radius: 1cqw;
+}
+.club b small {
+  font-size: 3cqw;
+}
+.intro img {
+  width: 95%;
+  image-rendering: pixelated;
+}
+.off {
+  position: absolute;
+  inset: 0;
+  background: #394734;
+  width: 100%;
+  height: 100%;
+}
+.arcade svg {
+  width: 96%;
+  cursor: pointer;
+}
+.egg {
+  display: grid;
+  place-items: center;
+  width: 16cqw;
+  height: 20cqw;
+  font-size: 8cqw;
+  border: 1.5cqw solid;
+  border-radius: 50% 50% 44% 44%/64% 64% 36% 36%;
+  box-shadow: inset 2cqw -2cqw #91ac72;
+}
+.sticker {
+  position: absolute;
+  right: 9%;
+  bottom: 23%;
+  font-size: 6cqw;
+  color: #fff9bc;
+  text-shadow: 1px 2px #65394a;
+  transform: rotate(18deg);
+  pointer-events: none;
+}
+main[data-color='1'] .device {
+  filter: hue-rotate(142deg) saturate(0.7) drop-shadow(0 12px #465d492b);
+}
+main[data-color='1'] .lcd {
+  filter: hue-rotate(-142deg);
+}
+main[data-color='2'] :is(.case, .ear) {
+  background: linear-gradient(130deg, #655885, #282444);
+  box-shadow:
+    inset 2cqw 2cqw #917cb4,
+    inset -1cqw -3cqw #171933;
+  color: #eceaff;
+}
+main[data-color='2'] .keys span {
+  color: #592f56;
+}
+main[data-color='3'] :is(.case, .ear) {
+  background: #fffbeb;
+  border-color: #855e41;
+  box-shadow:
+    inset -1cqw -3cqw #dbb984,
+    inset 1cqw 2cqw white;
+}
+main[data-color='4'] :is(.case, .ear) {
+  background: linear-gradient(145deg, #ffcd53 20%, #945ae4 20% 63%, #5dd9ff 63%);
+  box-shadow:
+    inset 1cqw 2cqw #fff7,
+    inset -1cqw -3cqw #623d92;
+}
+main[data-color='5'] :is(.case, .ear) {
+  background:
+    radial-gradient(ellipse at 50% 50%, #fff7 15%, transparent 16%) 0 0/7cqw 7cqw,
+    #ffc6dc;
+}
+main[data-color='6'] :is(.case, .ear) {
+  background:
+    repeating-linear-gradient(45deg, #399ba333 0 1px, transparent 1px 11px),
+    repeating-linear-gradient(135deg, #399ba344 0 2px, transparent 2px 22px), #aff9f1ba;
+  box-shadow:
+    inset 1cqw 2cqw #fff9,
+    inset -1cqw -3cqw #52a8b9aa;
+}
+main[data-color='6'] .case:before {
+  content: '';
+  position: absolute;
+  inset: 4% 21% 65%;
+  border: 1cqw double #21868366;
+  border-radius: 30%;
+  background: repeating-linear-gradient(90deg, #376f7a44 0 2px, transparent 2px 6px);
+  z-index: -1;
+}
+main[data-tint='1'] .bezel {
+  filter: hue-rotate(121deg);
+}
+main[data-tint='2'] .bezel {
+  filter: hue-rotate(-48deg);
+}
+main[data-tint='3'] .bezel {
+  filter: hue-rotate(196deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loop {
+    transform-origin: 25% 25%;
+    transition: transform 0.45s;
+  }
+  .device:active .loop {
+    transform: rotate(-14deg);
+    transition-duration: 0.09s;
+  }
+  .egg {
+    animation: wobble 1.25s infinite alternate;
+  }
+  .lcd {
+    animation: boot 0.48s steps(4);
+  }
+  @keyframes wobble {
+    0%,
+    75% {
+      transform: rotate(-5deg);
+    }
+    100% {
+      transform: rotate(7deg);
+    }
+  }
+  @keyframes boot {
+    from {
+      filter: brightness(0.25);
+      opacity: 0.2;
+    }
+    to {
+      filter: brightness(1);
+      opacity: 1;
+    }
+  }
+}
+.club .more {
+  display: inline-flex;
+  width: auto;
+  vertical-align: middle;
+  padding: 1cqw 2cqw;
+  font-size: 3.5cqw;
+  border: 1px solid currentColor;
+}
+header button {
+  max-width: 22cqw;
+  overflow: hidden;
+}
+.lcd:after {
+  background:
+    linear-gradient(126deg, #fff1 0 12%, transparent 12% 17%, #fff1 17% 20%, transparent 20%),
+    repeating-linear-gradient(#253e320b 0 1px, transparent 1px 3px);
+}
